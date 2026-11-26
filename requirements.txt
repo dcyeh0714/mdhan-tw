@@ -1,0 +1,7 @@
+yfinance>=0.2.66
+pandas>=2.2
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+requests>=2.31
+tabulate>=0.9
