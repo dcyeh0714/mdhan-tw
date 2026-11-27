@@ -15,7 +15,7 @@ import pipeline as pl
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 D_MODEL, D_REP, D_PAPER = (os.path.join(ROOT, d) for d in ("models", "reports", "paper_trading"))
-META, WEIGHTS = os.path.join(D_MODEL, "meta.json"), os.path.join(D_MODEL, "mdhan.pt")
+META, WEIGHTS = os.path.join(D_MODEL, "meta.json"), os.path.join(D_MODEL, "mdhan_v2.pt")  # 改版後檔名不同 → 自動重新訓練
 PICKS, PERF = os.path.join(D_PAPER, "picks.csv"), os.path.join(D_PAPER, "performance.csv")
 
 
@@ -96,8 +96,9 @@ def main(force_retrain=False):
     pick_names = [meta["names"].get(c, "") for c in pick_codes]
     picks_df, active = pl.log_pick(picks_df, dates[-1], pick_codes, pick_names, s[idx], dates)
     picks_df.to_csv(PICKS, index=False, encoding="utf-8-sig")
+    flat = float(np.std(s)) < 1e-4      # 分數幾乎一樣 = 模型沒有區分能力，選股等於照代號排
     rank = pd.DataFrame({"代號": codes, "名稱": [meta["names"].get(c, "") for c in codes],
-                         "分數": s.round(3), "最新收盤": P[:, -1, 1].round(2)}).sort_values("分數", ascending=False)
+                         "分數": s.round(4), "最新收盤": P[:, -1, 1].round(2)}).sort_values("分數", ascending=False)
     rank.to_csv(os.path.join(D_REP, "latest_ranking.csv"), index=False, encoding="utf-8-sig")
 
     # ---------- 5. 紙上交易績效 ----------
@@ -114,6 +115,8 @@ def main(force_retrain=False):
         f.write(f"## 今日選股 Top-{TOP_K}\n\n")
         f.write(("**本期換股**：下一個交易日開盤買進，持有 " + str(HOLD_DAYS) + " 個交易日後賣出\n\n") if active
                 else "（上一期還在持有中，這份只記錄，不換股）\n\n")
+        if flat:
+            f.write("⚠️ **所有股票分數幾乎相同（模型沒有區分能力），這期選股沒有參考價值。**\n\n")
         f.write(rank.head(TOP_K).to_markdown(index=False) + "\n\n")
         f.write("## 紙上交易績效（從開始自動執行後的真實表現）\n\n")
         if len(perf_df):

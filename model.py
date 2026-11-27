@@ -44,6 +44,7 @@ class GAT(nn.Module):
     def __init__(self):
         super().__init__()
         self.W = nn.Linear(DS, DR)
+        self.Ws = nn.Linear(DS, DR)     # 自己的資訊
         self.a = nn.Linear(2 * DS, 1)
 
     def forward(self, S):
@@ -51,7 +52,10 @@ class GAT(nn.Module):
         pair = torch.cat([S.unsqueeze(1).expand(N, N, -1), S.unsqueeze(0).expand(N, N, -1)], -1)
         e = F.leaky_relu(self.a(pair).squeeze(-1))
         e = e.masked_fill(torch.eye(N, device=S.device, dtype=torch.bool), -1e9)
-        return torch.softmax(e, 1) @ self.W(S)
+        neigh = torch.softmax(e, 1) @ self.W(S)
+        # 舊版只回傳「其他股票的加權平均」，每檔股票拿到的幾乎一樣 → 分數全部相同。
+        # 加上自己的特徵，個股差異才保留得下來。
+        return self.Ws(S) + neigh
 
 
 class HyperGraph(nn.Module):
