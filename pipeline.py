@@ -90,7 +90,11 @@ def load_all(tickers):
 
 # ======================== 對齊 / 特徵 / 標籤 ========================
 def align(frames, market_df, min_coverage=MIN_COVERAGE):
-    dates = market_df.index
+    # Yahoo 的 ^TWII 常比個股晚一天更新；以大盤日期為主，再補上「多數個股都有資料」的日期
+    cnt = pd.concat([df["Close"].notna().rename(k) for k, df in frames.items()], axis=1).sum(axis=1)
+    extra = cnt.index[(cnt >= 0.8 * len(frames)) & (cnt.index > market_df.index.max())]
+    dates = market_df.index.union(extra)
+    market_df = market_df.reindex(dates).ffill()
     keep = {}
     for tk, df in frames.items():
         df = df.reindex(dates)

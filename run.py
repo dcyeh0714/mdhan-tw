@@ -96,9 +96,11 @@ def main(force_retrain=False):
     pick_names = [meta["names"].get(c, "") for c in pick_codes]
     picks_df, active = pl.log_pick(picks_df, dates[-1], pick_codes, pick_names, s[idx], dates)
     picks_df.to_csv(PICKS, index=False, encoding="utf-8-sig")
-    flat = float(np.std(s)) < 1e-4      # 分數幾乎一樣 = 模型沒有區分能力，選股等於照代號排
+    # 分數的「大小」不重要，重要的是排名；只有很多股票分數完全相同時才代表模型沒有區分能力
+    flat = np.unique(np.round(s, 7)).size < len(s) * 0.5 or float(np.std(s)) < 1e-9
+    z = (s - s.mean()) / (s.std() + 1e-12)
     rank = pd.DataFrame({"代號": codes, "名稱": [meta["names"].get(c, "") for c in codes],
-                         "分數": s.round(4), "最新收盤": P[:, -1, 1].round(2)}).sort_values("分數", ascending=False)
+                         "相對分數(z)": z.round(2), "最新收盤": P[:, -1, 1].round(2)}).sort_values("相對分數(z)", ascending=False)
     rank.to_csv(os.path.join(D_REP, "latest_ranking.csv"), index=False, encoding="utf-8-sig")
 
     # ---------- 5. 紙上交易績效 ----------
